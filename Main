@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { display: flex; justify-content: center; align-items: center; min-height: 100vh; background: #07090e; }
+    
+    .widget {
+      width: 230px;
+      background: rgba(18, 26, 43, 0.95);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 16px;
+      padding: 14px;
+      text-align: center;
+      color: #f8fafc;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    }
+    
+    .hidden { display: none !important; }
+    .title { 
+      font-size: 17px; 
+      font-weight: 900; 
+      letter-spacing: -0.5px;
+      background: linear-gradient(135deg, #38bdf8, #a855f7, #f43f5e); 
+      -webkit-background-clip: text; 
+      -webkit-text-fill-color: transparent; 
+      margin-bottom: 2px; 
+    }
+    .sub { font-size: 10px; color: #64748b; font-weight: 600; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.5px; }
+    
+    .score {
+      display: flex; 
+      justify-content: space-between; 
+      background: rgba(10, 15, 28, 0.7);
+      padding: 6px 10px;
+      border-radius: 10px;
+      font-size: 11px;
+      font-weight: 800;
+      margin-bottom: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    
+    .status { 
+      font-size: 11px; 
+      font-weight: 700; 
+      margin-bottom: 10px; 
+      color: #cbd5e1; 
+      min-height: 18px; 
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+    
+    .board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; }
+    
+    .cell {
+      aspect-ratio: 1;
+      background: rgba(10, 15, 28, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
+      font-size: 20px;
+      font-weight: 900;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+      user-select: none;
+    }
+    .cell:hover:not(.x):not(.o) { 
+      background: rgba(255, 255, 255, 0.08); 
+      border-color: rgba(255, 255, 255, 0.25);
+      transform: translateY(-1px);
+    }
+    .cell:active { transform: scale(0.92); }
+    .cell.pop { animation: pop 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+    .cell.x { color: #38bdf8; text-shadow: 0 0 12px rgba(56, 189, 248, 0.7); }
+    .cell.o { color: #f43f5e; text-shadow: 0 0 12px rgba(244, 63, 94, 0.7); }
+    .cell.win { 
+      background: rgba(16, 185, 129, 0.25) !important; 
+      border-color: #10b981 !important; 
+      box-shadow: 0 0 12px rgba(16, 185, 129, 0.5);
+      animation: pulse 1s infinite alternate;
+    }
+
+    @keyframes pop { 0% { transform: scale(0.5); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+    @keyframes pulse { 0% { transform: scale(1); } 100% { transform: scale(1.05); } }
+
+    input {
+      width: 100%;
+      padding: 7px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      background: rgba(10, 15, 28, 0.8);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      text-align: center;
+      margin-bottom: 6px;
+      outline: none;
+    }
+    input:focus { border-color: #38bdf8; }
+    
+    .btn {
+      width: 100%;
+      padding: 7px;
+      border: none;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #38bdf8, #0284c7);
+      color: #0f172a;
+      font-weight: 800;
+      cursor: pointer;
+      font-size: 10px;
+      letter-spacing: 0.3px;
+      margin-bottom: 5px;
+      transition: all 0.15s ease;
+      box-shadow: 0 2px 8px rgba(56, 189, 248, 0.25);
+    }
+    .btn:hover { opacity: 0.95; transform: translateY(-1px); box-shadow: 0 4px 12px rgba(56, 189, 248, 0.35); }
+    .btn:active { transform: translateY(0); }
+    .btn.net { background: linear-gradient(135deg, #10b981, #059669); color: #fff; box-shadow: 0 2px 8px rgba(16, 185, 129, 0.25); }
+    .btn.ai { background: linear-gradient(135deg, #a855f7, #6366f1); color: #fff; box-shadow: 0 2px 8px rgba(168, 85, 247, 0.25); }
+    .btn.lb { background: linear-gradient(135deg, #f59e0b, #d97706); color: #fff; box-shadow: 0 2px 8px rgba(245, 158, 11, 0.25); }
+    .btn.sec { background: rgba(255, 255, 255, 0.08); color: #94a3b8; box-shadow: none; border: 1px solid rgba(255, 255, 255, 0.05); }
+    .btn.sec:hover { color: #fff; background: rgba(255, 255, 255, 0.14); }
+
+    .lb-box {
+      background: rgba(10, 15, 28, 0.8);
+      border-radius: 10px;
+      padding: 6px;
+      margin-bottom: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      max-height: 120px;
+      overflow-y: auto;
+    }
+    .lb-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 4px 6px;
+      font-size: 10px;
+      font-weight: 700;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+    }
+    .lb-row:last-child { border-bottom: none; }
+    .lb-rank { width: 22px; text-align: left; color: #64748b; }
+    .lb-rank.r1 { color: #f59e0b; }
+    .lb-rank.r2 { color: #94a3b8; }
+    .lb-rank.r3 { color: #d97706; }
+    .lb-name { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #cbd5e1; }
+    .lb-score { color: #38bdf8; }
+  </style>
+</head>
+<body>
+
+<div class="widget">
+  <!-- Home Menu -->
+  <div id="vh">
+    <div class="title">Tic-Tac-Toe</div>
+    <div class="sub">Widget Edition</div>
+    <button class="btn" onclick="startLocal(0)">Pass & Play (2P)</button>
+    <button class="btn ai" onclick="startLocal(1)">Vs Smart AI</button>
+    <button class="btn net" onclick="showOnlineMenu()">Online Multiplayer</button>
+    <button class="btn lb" onclick="showLeaderboard()">Global Ranks 🏆</button>
+    <button class="btn sec" onclick="clr()">Reset Scores</button>
+  </div>
+
+  <!-- Leaderboard View -->
+  <div id="vl" class="hidden">
+    <div class="title" style="font-size:15px;">Global Ranks 🏆</div>
+    <div class="sub">Top Players</div>
+    <input type="text" id="player-name" placeholder="YOUR NAME" maxlength="10" oninput="saveName()">
+    <div class="lb-box" id="lb-list">
+      <div class="lb-row"><span style="color:#64748b; width:100%;">Loading ranks...</span></div>
+    </div>
+    <button class="btn lb" onclick="syncLeaderboard()">Sync My Score</button>
+    <button class="btn sec" onclick="showHome()">Back</button>
+  </div>
+
+  <!-- Online View -->
+  <div id="vo" class="hidden">
+    <div class="title" style="font-size:15px;">Online Lobby</div>
+    <div class="sub">P2P Direct Match</div>
+    <button class="btn net" onclick="hostGame()">Create Room Code</button>
+    <div style="margin: 6px 0; border-top: 1px solid rgba(255,255,255,0.08);"></div>
+    <input type="text" id="code-input" placeholder="ENTER 4-LETTER CODE" maxlength="4">
+    <button class="btn" onclick="joinGame()">Join Room</button>
+    <button class="btn sec" onclick="showHome()">Back</button>
+  </div>
+
+  <!-- Game View -->
+  <div id="vg" class="hidden">
+    <div class="score">
+      <span style="color:#38bdf8">X: <b id="sx">0</b></span>
+      <span style="color:#94a3b8">T: <b id="st">0</b></span>
+      <span style="color:#f43f5e">O: <b id="so">0</b></span>
+    </div>
+    <div class="status" id="stxt"></div>
+    <div class="board" id="bg"></div>
+    <div style="display:flex; gap:5px;">
+      <button class="btn" style="margin:0" onclick="resetGame()">Restart</button>
+      <button class="btn sec" style="margin:0" onclick="showHome()">Home</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const vh = $('vh'), vo = $('vo'), vg = $('vg'), vl = $('vl'), stxt = $('stxt'), bg = $('bg'),
+        sx = $('sx'), so = $('so'), st = $('st'), lbList = $('lb-list');
+
+  let p = 'X', g = [], act = 1, mode = 0, myRole = 'X', peer = null, conn = null;
+  const w = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+  const API_URL = 'https://kvdb.io/8xQZ9wK2pL4mN6vT1sR/ttt_leaderboard_v1';
+
+  function getScore() {
+    try { return JSON.parse(localStorage.getItem('ttt_sc_v2')) || {x:0, o:0, t:0}; }
+    catch(e) { return {x:0, o:0, t:0}; }
+  }
+  let sc = getScore();
+
+  function ui() {
+    sx.textContent = sc.x; so.textContent = sc.o; st.textContent = sc.t;
+    try { localStorage.setItem('ttt_sc_v2', JSON.stringify(sc)); } catch(e){}
+  }
+
+  function showView(view) {
+    [vh, vo, vg, vl].forEach(v => v.classList.add('hidden'));
+    view.classList.remove('hidden');
+  }
+
+  function cleanupNetwork() {
+    if (conn) { try { conn.close(); } catch(e){} conn = null; }
+    if (peer) { try { peer.destroy(); } catch(e){} peer = null; }
+  }
+
+  function showHome() {
+    cleanupNetwork();
+    showView(vh);
+    ui();
+  }
+
+  function showOnlineMenu() { showView(vo); }
+
+  function showLeaderboard() {
+    showView(vl);
+    $('player-name').value = localStorage.getItem('ttt_pname') || 'PLAYER';
+    fetchLeaderboard();
+  }
+
+  function saveName() {
+    let name = $('player-name').value.trim().toUpperCase() || 'PLAYER';
+    localStorage.setItem('ttt_pname', name);
+  }
+
+  async function fetchLeaderboard() {
+    lbList.innerHTML = '<div class="lb-row"><span style="color:#64748b; width:100%;">Fetching ranks...</span></div>';
+    let data = [];
+    try {
+      let res = await fetch(API_URL);
+      if (res.ok) data = await res.json();
+    } catch(e) {}
+    
+    if (!Array.isArray(data) || !data.length) {
+      data = getLocalLeaderboard();
+    }
+    renderLeaderboard(data);
+  }
+
+  function getLocalLeaderboard() {
+    let name = localStorage.getItem('ttt_pname') || 'PLAYER';
+    return [
+      { name: name, wins: sc.x },
+      { name: 'VIPER', wins: 15 },
+      { name: 'NEXUS', wins: 9 },
+      { name: 'CYPHER', wins: 4 }
+    ];
+  }
+
+  function renderLeaderboard(data) {
+    data.sort((a, b) => b.wins - a.wins);
+    lbList.innerHTML = '';
+    data.slice(0, 10).forEach((item, idx) => {
+      let row = document.createElement('div');
+      row.className = 'lb-row';
+      let rClass = idx === 0 ? 'r1' : idx === 1 ? 'r2' : idx === 2 ? 'r3' : '';
+      row.innerHTML = `<span class="lb-rank ${rClass}">#${idx+1}</span>
+                       <span class="lb-name">${item.name}</span>
+                       <span class="lb-score">${item.wins}W</span>`;
+      lbList.appendChild(row);
+    });
+  }
+
+  async function syncLeaderboard() {
+    saveName();
+    let name = localStorage.getItem('ttt_pname') || 'PLAYER';
+    lbList.innerHTML = '<div class="lb-row"><span style="color:#f59e0b; width:100%;">Syncing cloud...</span></div>';
+
+    let current = [];
+    try {
+      let res = await fetch(API_URL);
+      if (res.ok) current = await res.json();
+    } catch(e) {}
+
+    if (!Array.isArray(current)) current = getLocalLeaderboard();
+
+    let existing = current.find(i => i.name === name);
+    if (existing) {
+      existing.wins = Math.max(existing.wins, sc.x);
+    } else {
+      current.push({ name: name, wins: sc.x });
+    }
+
+    current.sort((a, b) => b.wins - a.wins);
+    current = current.slice(0, 15);
+
+    try {
+      await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(current)
+      });
+    } catch(e) {}
+
+    renderLeaderboard(current);
+  }
+
+  function startLocal(m) {
+    cleanupNetwork();
+    mode = m; 
+    showView(vg);
+    resetBoardData();
+  }
+
+  function hostGame() {
+    cleanupNetwork();
+    mode = 2; myRole = 'X';
+    const code = Math.random().toString(36).substring(2, 6).toUpperCase();
+    showView(vg);
+    stxt.innerHTML = `Code: <b style="color:#10b981">${code}</b> (Waiting...)`;
+    
+    if (typeof Peer === 'undefined') {
+      stxt.innerHTML = `<span style="color:#f43f5e">PeerJS block/offline</span>`;
+      return;
+    }
+
+    peer = new Peer('ttt-v2-' + code);
+    peer.on('connection', c => {
+      conn = c;
+      setupOnlineListeners();
+      stxt.innerHTML = `<span style="color:#38bdf8">X</span>'s turn`;
+      resetBoardData();
+    });
+    peer.on('error', () => { stxt.innerHTML = `<span style="color:#f43f5e">Connection failed</span>`; });
+  }
+
+  function joinGame() {
+    const code = $('code-input').value.trim().toUpperCase();
+    if(!code) return alert('Enter room code');
+    cleanupNetwork();
+    mode = 2; myRole = 'O';
+    showView(vg);
+    stxt.innerHTML = `Connecting to <b>${code}</b>...`;
+
+    if (typeof Peer === 'undefined') {
+      stxt.innerHTML = `<span style="color:#f43f5e">PeerJS block/offline</span>`;
+      return;
+    }
+
+    peer = new Peer();
+    peer.on('open', () => {
+      conn = peer.connect('ttt-v2-' + code);
+      setupOnlineListeners();
+      conn.on('open', () => {
+        stxt.innerHTML = `<span style="color:#38bdf8">X</span>'s turn`;
+        resetBoardData();
+      });
+    });
+    peer.on('error', () => { stxt.innerHTML = `<span style="color:#f43f5e">Room not found</span>`; });
+  }
+
+  function setupOnlineListeners() {
+    if(!conn) return;
+    conn.on('data', data => {
+      if (data.type === 'move') processMove(data.index, data.player, false);
+      if (data.type === 'reset') resetBoardData();
+    });
+    conn.on('close', () => {
+      stxt.innerHTML = `<span style="color:#f43f5e">Opponent left</span>`;
+      act = 0;
+    });
+  }
+
+  function clr() { sc = {x:0, o:0, t:0}; ui(); }
+
+  function resetGame() {
+    if (mode === 2 && conn && conn.open) conn.send({ type: 'reset' });
+    resetBoardData();
+  }
+
+  function resetBoardData() {
+    g = Array(9).fill(''); act = 1; p = 'X';
+    if (mode !== 2) stxt.innerHTML = `Player <span style="color:#38bdf8">X</span>'s turn`;
+    bg.innerHTML = '';
+    for (let i = 0; i < 9; i++) {
+      const c = document.createElement('button');
+      c.className = 'cell';
+      c.onclick = () => move(i);
+      bg.appendChild(c);
+    }
+    ui();
+  }
+
+  function move(i) {
+    if (g[i] || !act) return;
+    if (mode === 2 && p !== myRole) return; 
+
+    processMove(i, p, true);
+  }
+
+  function processMove(i, player, isLocalAction) {
+    g[i] = player;
+    const cell = bg.children[i];
+    if (cell) {
+      cell.textContent = player;
+      cell.classList.add(player.toLowerCase(), 'pop');
+    }
+
+    if (mode === 2 && isLocalAction && conn && conn.open) {
+      conn.send({ type: 'move', index: i, player: player });
+    }
+
+    const winLine = w.find(line => line.every(j => g[j] === player));
+    if (winLine) {
+      winLine.forEach(j => bg.children[j]?.classList.add('win'));
+      stxt.innerHTML = `${mode === 1 && player === 'O' ? 'Smart AI' : 'Player ' + player} Wins! 🎉`;
+      sc[player.toLowerCase()]++; 
+      ui(); 
+      act = 0; 
+
+      if (player === 'X') syncLeaderboardSilently();
+      return;
+    }
+
+    if (!g.includes('')) {
+      stxt.textContent = "Draw Game! 🤝";
+      sc.t++; 
+      ui(); 
+      act = 0; 
+      return;
+    }
+
+    p = p === 'X' ? 'O' : 'X';
+
+    if (mode === 1 && p === 'O') {
+      stxt.innerHTML = `<span style="color:#a855f7">AI thinking...</span>`;
+      act = 0;
+      setTimeout(() => {
+        act = 1;
+        let bestMove = minimaxMove();
+        processMove(bestMove, 'O', false);
+      }, 300);
+    } else {
+      stxt.innerHTML = `Player <span style="color:${p === 'X' ? '#38bdf8' : '#f43f5e'}">${p}</span>'s turn`;
+    }
+  }
+
+  async function syncLeaderboardSilently() {
+    let name = localStorage.getItem('ttt_pname') || 'PLAYER';
+    try {
+      let res = await fetch(API_URL);
+      let current = res.ok ? await res.json() : getLocalLeaderboard();
+      if (!Array.isArray(current)) current = getLocalLeaderboard();
+      
+      let existing = current.find(i => i.name === name);
+      if (existing) existing.wins = Math.max(existing.wins, sc.x);
+      else current.push({ name: name, wins: sc.x });
+
+      current.sort((a, b) => b.wins - a.wins);
+      await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(current.slice(0, 15))
+      });
+    } catch(e) {}
+  }
+
+  function minimaxMove() {
+    let empty = g.map((v, k) => v === '' ? k : null).filter(v => v !== null);
+    if (Math.random() < 0.15) return empty[Math.floor(Math.random() * empty.length)];
+
+    let bestVal = -1000, bestIdx = -1;
+    for (let i = 0; i < 9; i++) {
+      if (g[i] === '') {
+        g[i] = 'O';
+        let moveVal = minimax(g, 0, false);
+        g[i] = '';
+        if (moveVal > bestVal) { bestIdx = i; bestVal = moveVal; }
+      }
+    }
+    return bestIdx !== -1 ? bestIdx : empty[0];
+  }
+
+  function minimax(board, depth, isMax) {
+    let score = evaluateBoard(board);
+    if (score === 10) return score - depth;
+    if (score === -10) return score + depth;
+    if (!board.includes('')) return 0;
+
+    if (isMax) {
+      let best = -1000;
+      for (let i = 0; i < 9; i++) {
+        if (board[i] === '') {
+          board[i] = 'O';
+          best = Math.max(best, minimax(board, depth + 1, false));
+          board[i] = '';
+        }
+      }
+      return best;
+    } else {
+      let best = 1000;
+      for (let i = 0; i < 9; i++) {
+        if (board[i] === '') {
+          board[i] = 'X';
+          best = Math.min(best, minimax(board, depth + 1, true));
+          board[i] = '';
+        }
+      }
+      return best;
+    }
+  }
+
+  function evaluateBoard(b) {
+    for (let line of w) {
+      if (b[line[0]] && b[line[0]] === b[line[1]] && b[line[1]] === b[line[2]]) {
+        if (b[line[0]] === 'O') return 10;
+        if (b[line[0]] === 'X') return -10;
+      }
+    }
+    return 0;
+  }
+
+  ui();
+</script>
+
+</body>
+</html>
