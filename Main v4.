@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    
+    :root {
+      --primary: #38bdf8;
+      --secondary: #f43f5e;
+      --accent: #a855f7;
+      --bg-card: rgba(18, 26, 43, 0.95);
+      --bg-dark: #07090e;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body { 
+      display: flex; 
+      justify-content: center; 
+      align-items: center; 
+      padding: 4px;
+    }
+    
+    .widget {
+      container-type: inline-size;
+      width: 100%;
+      height: 100%;
+      max-width: 100%;
+      max-height: 100%;
+      background: var(--bg-card);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: clamp(8px, 4cqw, 16px);
+      padding: clamp(6px, 3cqw, 14px);
+      text-align: center;
+      color: #f8fafc;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow-y: auto;
+    }
+
+    #vh, #vl, #vo, #vg {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      width: 100%;
+      justify-content: space-between;
+    }
+    
+    .hidden { display: none !important; }
+
+    .title { 
+      font-size: clamp(12px, 6cqw, 20px); 
+      font-weight: 900; 
+      letter-spacing: -0.5px;
+      background: linear-gradient(135deg, var(--primary), var(--accent), var(--secondary)); 
+      -webkit-background-clip: text; 
+      -webkit-text-fill-color: transparent; 
+      margin-bottom: 2px; 
+    }
+    .sub { font-size: clamp(7px, 3cqw, 10px); color: #64748b; font-weight: 600; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.5px; }
+
+    .setup-group {
+      background: rgba(10, 15, 28, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: clamp(6px, 2cqw, 10px);
+      padding: clamp(4px, 1.5cqw, 8px);
+      margin-bottom: 4px;
+      text-align: left;
+    }
+    .setup-label {
+      font-size: clamp(7px, 2.5cqw, 9px);
+      font-weight: 800;
+      color: #94a3b8;
+      letter-spacing: 0.5px;
+      margin-bottom: 3px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    
+    .chip-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 3px;
+    }
+    .chip-grid.cols-2 { grid-template-columns: repeat(2, 1fr); }
+    .chip-grid.cols-4 { grid-template-columns: repeat(4, 1fr); }
+
+    .chip {
+      font-size: clamp(7px, 2.4cqw, 10px);
+      font-weight: 800;
+      padding: clamp(2px, 1cqw, 5px) 2px;
+      text-align: center;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.05);
+      color: #64748b;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .chip:hover { color: #cbd5e1; background: rgba(255, 255, 255, 0.09); }
+    .chip.active {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: var(--primary);
+      color: var(--primary);
+      box-shadow: 0 0 8px rgba(56, 189, 248, 0.2);
+    }
+
+    .score {
+      display: flex; 
+      justify-content: space-between; 
+      background: rgba(10, 15, 28, 0.7);
+      padding: clamp(3px, 1.5cqw, 6px) clamp(6px, 2cqw, 10px);
+      border-radius: 8px;
+      font-size: clamp(8px, 3cqw, 12px);
+      font-weight: 800;
+      margin-bottom: 4px;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .timer-bar-wrap {
+      width: 100%;
+      height: 3px;
+      background: rgba(255,255,255,0.08);
+      border-radius: 2px;
+      margin-bottom: 4px;
+      overflow: hidden;
+    }
+    .timer-bar {
+      height: 100%;
+      width: 100%;
+      background: var(--primary);
+      transition: width 0.1s linear;
+    }
+    
+    .status { 
+      font-size: clamp(8px, 3cqw, 12px); 
+      font-weight: 700; 
+      margin-bottom: 4px; 
+      color: #cbd5e1; 
+      min-height: 14px; 
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+    
+    .board { 
+      display: grid; 
+      gap: clamp(2px, 1cqw, 6px); 
+      margin: auto 0;
+      flex-shrink: 1;
+    }
+    .board.g3 { grid-template-columns: repeat(3, 1fr); }
+    .board.g4 { grid-template-columns: repeat(4, 1fr); }
+    
+    .cell {
+      aspect-ratio: 1;
+      background: rgba(10, 15, 28, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: clamp(4px, 2cqw, 8px);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+      user-select: none;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .cell:hover { 
+      background: rgba(255, 255, 255, 0.08); 
+      border-color: rgba(255, 255, 255, 0.25);
+    }
+    .cell:active { transform: scale(0.92); }
+
+    .stack-layer {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      transition: all 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+    .cell .tier-1 { font-size: clamp(8px, 3.5cqw, 14px); opacity: 0.4; }
+    .cell .tier-2 { font-size: clamp(11px, 5cqw, 18px); opacity: 0.75; }
+    .cell .tier-3 { font-size: clamp(14px, 7cqw, 24px); opacity: 1; text-shadow: 0 0 8px currentColor; z-index: 2; }
+    
+    .board.g4 .cell .tier-1 { font-size: clamp(6px, 2.5cqw, 10px); }
+    .board.g4 .cell .tier-2 { font-size: clamp(9px, 3.8cqw, 14px); }
+    .board.g4 .cell .tier-3 { font-size: clamp(12px, 5cqw, 18px); }
+
+    .cell .x-mark { color: var(--primary); }
+    .cell .o-mark { color: var(--secondary); }
+
+    .cell.fading { opacity: 0.35; animation: blink 0.8s infinite alternate; }
+
+    .cell.win { 
+      background: rgba(16, 185, 129, 0.25) !important; 
+      border-color: #10b981 !important; 
+      box-shadow: 0 0 10px rgba(16, 185, 129, 0.5);
+    }
+
+    @keyframes blink { 0% { opacity: 0.2; } 100% { opacity: 0.5; } }
+
+    input {
+      width: 100%;
+      padding: clamp(4px, 1.5cqw, 8px);
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      background: rgba(10, 15, 28, 0.8);
+      color: #fff;
+      font-size: clamp(8px, 2.8cqw, 12px);
+      font-weight: 700;
+      text-align: center;
+      margin-bottom: 4px;
+      outline: none;
+    }
+    input:focus { border-color: var(--primary); }
+    
+    .btn {
+      width: 100%;
+      padding: clamp(4px, 2cqw, 8px);
+      border: none;
+      border-radius: 6px;
+      background: linear-gradient(135deg, var(--primary), #0284c7);
+      color: #0f172a;
+      font-weight: 800;
+      cursor: pointer;
+      font-size: clamp(8px, 2.8cqw, 12px);
+      margin-bottom: 3px;
+      transition: all 0.15s ease;
+      box-shadow: 0 2px 6px rgba(56, 189, 248, 0.2);
+    }
+    .btn:hover { opacity: 0.95; transform: translateY(-1px); }
+    .btn:active { transform: translateY(0); }
+    .btn.net { background: linear-gradient(135deg, #10b981, #059669); color: #fff; }
+    .btn.ai { background: linear-gradient(135deg, var(--accent), #6366f1); color: #fff; }
+    .btn.lb { background: linear-gradient(135deg, #f59e0b, #d97706); color: #fff; }
+    .btn.sec { background: rgba(255, 255, 255, 0.08); color: #94a3b8; box-shadow: none; border: 1px solid rgba(255, 255, 255, 0.05); }
+
+    .lb-box {
+      background: rgba(10, 15, 28, 0.8);
+      border-radius: 8px;
+      padding: 4px;
+      margin-bottom: 4px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      flex: 1;
+      overflow-y: auto;
+    }
+    .lb-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 3px 5px;
+      font-size: clamp(7px, 2.5cqw, 10px);
+      font-weight: 700;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+    }
+    .lb-row:last-child { border-bottom: none; }
+    .lb-rank { width: 20px; text-align: left; color: #64748b; }
+    .lb-rank.r1 { color: #f59e0b; }
+    .lb-rank.r2 { color: #94a3b8; }
+    .lb-rank.r3 { color: #d97706; }
+    .lb-name { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #cbd5e1; }
+    .lb-score { color: var(--primary); }
+    
+    .mode-tag {
+      font-size: clamp(7px, 2.2cqw, 9px);
+      color: var(--accent);
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      margin-bottom: 3px;
+    }
+    .inventory-bar {
+      display: flex;
+      justify-content: center;
+      gap: 4px;
+      margin-bottom: 4px;
+      padding: 2px;
+      background: rgba(10, 15, 28, 0.6);
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.05);
+    }
+    .inv-chip {
+      font-size: clamp(7px, 2.4cqw, 10px);
+      font-weight: 800;
+      padding: 2px 4px;
+      border-radius: 4px;
+      background: rgba(255,255,255,0.06);
+      color: #94a3b8;
+      cursor: pointer;
+      border: 1px solid transparent;
+    }
+    .inv-chip.active {
+      border-color: var(--primary);
+      color: var(--primary);
+      background: rgba(56, 189, 248, 0.15);
+    }
+    .inv-chip.empty { opacity: 0.3; cursor: not-allowed; }
+  </style>
+</head>
+<body>
+
+<div class="widget" id="antp-widget">
+  <div id="vh">
+    <div>
+      <div class="title">Tic-Tac-Toe</div>
+      <div class="sub">Match Studio</div>
+      
+      <div class="setup-group">
+        <div class="setup-label"><span>RULES</span><span id="lbl-mode" style="color:var(--primary)">STACKING</span></div>
+        <div class="chip-grid cols-2">
+          <div class="chip active" onclick="setRuleset('stack', this)">🥞 Stack</div>
+          <div class="chip" onclick="setRuleset('fading', this)">🔥 Infinity</div>
+          <div class="chip" onclick="setRuleset('grid4', this)">⚡ 4x4 Arena</div>
+          <div class="chip" onclick="setRuleset('classic', this)">⭕ Classic</div>
+        </div>
+      </div>
+
+      <div class="setup-group">
+        <div class="setup-label"><span>TIMER</span><span id="lbl-timer" style="color:var(--primary)">5 SEC</span></div>
+        <div class="chip-grid cols-4">
+          <div class="chip" onclick="setTimerSec(3, this)">3s</div>
+          <div class="chip active" onclick="setTimerSec(5, this)">5s</div>
+          <div class="chip" onclick="setTimerSec(10, this)">10s</div>
+          <div class="chip" onclick="setTimerSec(0, this)">Off</div>
+        </div>
+      </div>
+
+      <div class="setup-group">
+        <div class="setup-label"><span>AI DIFFICULTY</span><span id="lbl-diff" style="color:var(--accent)">TACTICAL</span></div>
+        <div class="chip-grid cols-3">
+          <div class="chip" onclick="setAiDiff('easy', this)">Casual</div>
+          <div class="chip active" onclick="setAiDiff('smart', this)">Tactical</div>
+          <div class="chip" onclick="setAiDiff('pro', this)">Master</div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <button class="btn" onclick="startLocal(0)">Pass & Play (2P)</button>
+      <button class="btn ai" onclick="startLocal(1)">Vs AI Match</button>
+      <button class="btn net" onclick="showOnlineMenu()">Online Lobby</button>
+      
+      <div style="display:flex; gap:4px; margin-top:2px;">
+        <button class="btn lb" style="margin:0" onclick="showLeaderboard()">Ranks 🏆</button>
+        <button class="btn sec" style="margin:0" onclick="clr()">Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="vl" class="hidden">
+    <div>
+      <div class="title">Global Ranks 🏆</div>
+      <div class="sub">Top Players</div>
+      <input type="text" id="player-name" placeholder="YOUR NAME" maxlength="10" oninput="saveName()">
+    </div>
+    <div class="lb-box" id="lb-list">
+      <div class="lb-row"><span style="color:#64748b; width:100%;">Loading ranks...</span></div>
+    </div>
+    <div>
+      <button class="btn lb" onclick="syncLeaderboard()">Sync My Score</button>
+      <button class="btn sec" onclick="showHome()">Back</button>
+    </div>
+  </div>
+
+  <div id="vo" class="hidden">
+    <div>
+      <div class="title">Online Lobby</div>
+      <div class="sub">P2P Match Setup</div>
+      <button class="btn net" onclick="hostGame()">Create Room Code</button>
+      <div style="margin: 4px 0; border-top: 1px solid rgba(255,255,255,0.08);"></div>
+      <input type="text" id="code-input" placeholder="ENTER 4-LETTER CODE" maxlength="4">
+      <button class="btn" onclick="joinGame()">Join Room</button>
+    </div>
+    <button class="btn sec" onclick="showHome()">Back</button>
+  </div>
+
+  <div id="vg" class="hidden">
+    <div>
+      <div class="mode-tag" id="mode-tag">MODE</div>
+      <div class="score">
+        <span style="color:var(--primary)">X: <b id="sx">0</b></span>
+        <span style="color:#94a3b8">T: <b id="st">0</b></span>
+        <span style="color:var(--secondary)">O: <b id="so">0</b></span>
+      </div>
+
+      <div class="inventory-bar hidden" id="inv-bar">
+        <div class="inv-chip active" id="chip-1" onclick="selectTier(1)">S (<span id="cnt-1">2</span>)</div>
+        <div class="inv-chip" id="chip-2" onclick="selectTier(2)">M (<span id="cnt-2">2</span>)</div>
+        <div class="inv-chip" id="chip-3" onclick="selectTier(3)">L (<span id="cnt-3">2</span>)</div>
+      </div>
+
+      <div class="timer-bar-wrap" id="tbar-wrap"><div class="timer-bar" id="tbar"></div></div>
+      <div class="status" id="stxt"></div>
+    </div>
+
+    <div class="board g3" id="bg"></div>
+
+    <div style="display:flex; gap:4px;">
+      <button class="btn" style="margin:0" onclick="resetGame()">Restart</button>
+      <button class="btn sec" style="margin:0" onclick="showHome()">Setup</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const widget = $('antp-widget'), vh = $('vh'), vo = $('vo'), vg = $('vg'), vl = $('vl'), 
+        stxt = $('stxt'), bg = $('bg'), sx = $('sx'), so = $('so'), st = $('st'), 
+        lbList = $('lb-list'), tbar = $('tbar'), tbarWrap = $('tbar-wrap'), 
+        modeTag = $('mode-tag'), invBar = $('inv-bar');
+
+  let lastMoveTime = 0;
+  const MOVE_COOLDOWN_MS = 150;
+  const PEER_CONFIG = {
+    config: {
+      iceServers: [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' }
+      ]
+    }
+  };
+
+  function safeStorageGet(key, defaultVal) {
+    try {
+      const v = localStorage.getItem(key);
+      return v ? JSON.parse(v) : defaultVal;
+    } catch(e) { return defaultVal; }
+  }
+
+  function safeStorageSet(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch(e) {}
+  }
+
+  function notifyHostResize() {
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage({
+        type: 'antp_widget_resize',
+        height: widget.offsetHeight,
+        width: widget.offsetWidth
+      }, '*');
+    }
+  }
+
+  new ResizeObserver(notifyHostResize).observe(widget);
+
+  let setupRuleset = 'stack', setupTimerSec = 5, setupAiDiff = 'smart';
+  let p = 'X', boardState = [], act = 1, mode = 0, ruleset = 'stack', myRole = 'X', peer = null, conn = null;
+  let movesX = [], movesO = []; 
+  let selectedTier = 1;
+  let inv = { X: {1:2, 2:2, 3:2}, O: {1:2, 2:2, 3:2} };
+  let timerInterval = null, timeLeft = 5, winLines = [];
+
+  const API_URL = 'https://kvdb.io/8xQZ9wK2pL4mN6vT1sR/ttt_leaderboard_v1';
+  let sc = safeStorageGet('ttt_sc_v2', {x:0, o:0, t:0});
+
+  function setRuleset(val, el) {
+    setupRuleset = val;
+    el.parentElement.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+    el.classList.add('active');
+    $('lbl-mode').textContent = val.toUpperCase();
+  }
+
+  function setTimerSec(sec, el) {
+    setupTimerSec = sec;
+    el.parentElement.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+    el.classList.add('active');
+    $('lbl-timer').textContent = sec === 0 ? 'OFF' : sec + ' SEC';
+  }
+
+  function setAiDiff(diff, el) {
+    setupAiDiff = diff;
+    el.parentElement.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+    el.classList.add('active');
+    $('lbl-diff').textContent = diff.toUpperCase();
+  }
+
+  function generateWinLines(size, inlineCount) {
+    let lines = [];
+    for (let r = 0; r < size; r++) {
+      for (let c = 0; c <= size - inlineCount; c++) {
+        let rowLine = [], colLine = [];
+        for (let k = 0; k < inlineCount; k++) {
+          rowLine.push(r * size + (c + k));
+          colLine.push((c + k) * size + r);
+        }
+        lines.push(rowLine); lines.push(colLine);
+      }
+    }
+    for (let r = 0; r <= size - inlineCount; r++) {
+      for (let c = 0; c <= size - inlineCount; c++) {
+        let d1 = [], d2 = [];
+        for (let k = 0; k < inlineCount; k++) {
+          d1.push((r + k) * size + (c + k));
+          d2.push((r + k) * size + (c + inlineCount - 1 - k));
+        }
+        lines.push(d1); lines.push(d2);
+      }
+    }
+    return lines;
+  }
+
+  function ui() {
+    sx.textContent = sc.x; so.textContent = sc.o; st.textContent = sc.t;
+    safeStorageSet('ttt_sc_v2', sc);
+  }
+
+  function showView(view) {
+    [vh, vo, vg, vl].forEach(v => v.classList.add('hidden'));
+    view.classList.remove('hidden');
+    setTimeout(notifyHostResize, 20);
+  }
+
+  function stopTimer() {
+    clearInterval(timerInterval);
+    tbar.style.width = '100%';
+  }
+
+  function startTimer() {
+    stopTimer();
+    if (setupTimerSec === 0) {
+      tbarWrap.style.display = 'none';
+      return;
+    }
+    tbarWrap.style.display = 'block';
+    timeLeft = setupTimerSec;
+    tbar.style.width = '100%';
+    tbar.style.background = p === 'X' ? 'var(--primary)' : 'var(--secondary)';
+
+    timerInterval = setInterval(() => {
+      timeLeft -= 0.1;
+      let pct = Math.max(0, (timeLeft / setupTimerSec) * 100);
+      tbar.style.width = pct + '%';
+      if (timeLeft <= 0) { stopTimer(); handleTimeout(); }
+    }, 100);
+  }
+
+  function handleTimeout() {
+    if (!act || (mode === 2 && p !== myRole)) return;
+    if (ruleset === 'stack') {
+      let valid = [];
+      for (let i = 0; i < boardState.length; i++) {
+        for (let t = 1; t <= 3; t++) {
+          if (inv[p][t] > 0 && canPlaceStack(i, t)) valid.push({idx: i, tier: t});
+        }
+      }
+      if (valid.length) {
+        let pick = valid[Math.floor(Math.random() * valid.length)];
+        selectedTier = pick.tier;
+        processMove(pick.idx, p, true);
+      }
+    } else {
+      let empty = boardState.map((v, k) => getTopOwner(v) === '' ? k : null).filter(v => v !== null);
+      if (empty.length) processMove(empty[Math.floor(Math.random() * empty.length)], p, true);
+    }
+  }
+
+  function cleanupNetwork() {
+    stopTimer();
+    if (conn) { try { conn.close(); } catch(e){} conn = null; }
+    if (peer) { try { peer.destroy(); } catch(e){} peer = null; }
+  }
+
+  function showHome() { cleanupNetwork(); showView(vh); ui(); }
+  function showOnlineMenu() { showView(vo); }
+
+  function showLeaderboard() {
+    showView(vl);
+    $('player-name').value = safeStorageGet('ttt_pname', 'PLAYER');
+    fetchLeaderboard();
+  }
+
+  function saveName() {
+    let name = $('player-name').value.trim().replace(/[^a-zA-Z0-9]/g, '').toUpperCase() || 'PLAYER';
+    safeStorageSet('ttt_pname', name);
+  }
+
+  async function fetchLeaderboard() {
+    lbList.innerHTML = '<div class="lb-row"><span style="color:#64748b; width:100%;">Fetching ranks...</span></div>';
+    let data = [];
+    try {
+      let res = await fetch(API_URL);
+      if (res.ok) data = await res.json();
+    } catch(e) {}
+    if (!Array.isArray(data) || !data.length) data = getLocalLeaderboard();
+    renderLeaderboard(data);
+  }
+
+  function getLocalLeaderboard() {
+    let name = safeStorageGet('ttt_pname', 'PLAYER');
+    return [{ name: name, wins: sc.x }, { name: 'VIPER', wins: 15 }, { name: 'NEXUS', wins: 9 }];
+  }
+
+  function renderLeaderboard(data) {
+    data.sort((a, b) => b.wins - a.wins);
+    lbList.innerHTML = '';
+    data.slice(0, 10).forEach((item, idx) => {
+      let row = document.createElement('div');
+      row.className = 'lb-row';
+      let rClass = idx === 0 ? 'r1' : idx === 1 ? 'r2' : idx === 2 ? 'r3' : '';
+      let sName = String(item.name || 'ANON').replace(/[^a-zA-Z0-9]/g, '').slice(0, 10);
+      row.innerHTML = `<span class="lb-rank ${rClass}">#${idx+1}</span>
+                       <span class="lb-name">${sName}</span>
+                       <span class="lb-score">${Number(item.wins) || 0}W</span>`;
+      lbList.appendChild(row);
+    });
+  }
+
+  async function syncLeaderboard() {
+    saveName();
+    let name = safeStorageGet('ttt_pname', 'PLAYER');
+    lbList.innerHTML = '<div class="lb-row"><span style="color:#f59e0b; width:100%;">Syncing cloud...</span></div>';
+    let current = [];
+    try {
+      let res = await fetch(API_URL);
+      if (res.ok) current = await res.json();
+    } catch(e) {}
+    if (!Array.isArray(current)) current = getLocalLeaderboard();
+
+    let existing = current.find(i => i.name === name);
+    if (existing) existing.wins = Math.max(existing.wins, sc.x);
+    else current.push({ name: name, wins: sc.x });
+
+    current.sort((a, b) => b.wins - a.wins);
+    current = current.slice(0, 15);
+
+    try {
+      await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(current)
+      });
+    } catch(e) {}
+
+    renderLeaderboard(current);
+  }
+
+  function startLocal(m) {
+    cleanupNetwork();
+    mode = m; ruleset = setupRuleset;
+    showView(vg); resetBoardData();
+  }
+
+  function hostGame() {
+    if (typeof window.Peer === 'undefined') return alert('PeerJS unavailable');
+    cleanupNetwork();
+    mode = 2; myRole = 'X'; ruleset = setupRuleset;
+    const code = Math.random().toString(36).substring(2, 6).toUpperCase();
+    showView(vg);
+    stxt.innerHTML = `Code: <b style="color:#10b981">${code}</b> (Waiting...)`;
+    
+    peer = new Peer('ttt-v2-' + code, PEER_CONFIG);
+    peer.on('connection', c => {
+      conn = c;
+      conn.on('open', () => {
+        setupOnlineListeners();
+        conn.send({ type: 'init', ruleset: ruleset, timerSec: setupTimerSec });
+        stxt.innerHTML = `<span style="color:var(--primary)">X</span>'s turn`;
+        resetBoardData();
+      });
+    });
+    peer.on('error', () => { stxt.innerHTML = `<span style="color:#f43f5e">Connection failed</span>`; });
+  }
+
+  function joinGame() {
+    if (typeof window.Peer === 'undefined') return alert('PeerJS unavailable');
+    const code = $('code-input').value.trim().toUpperCase();
+    if(!code || code.length !== 4) return alert('Enter valid 4-letter room code');
+    cleanupNetwork();
+    mode = 2; myRole = 'O';
+    showView(vg);
+    stxt.innerHTML = `Connecting to <b>${code}</b>...`;
+
+    peer = new Peer(PEER_CONFIG);
+    peer.on('open', () => {
+      conn = peer.connect('ttt-v2-' + code, { reliable: true });
+      conn.on('open', () => {
+        setupOnlineListeners();
+        stxt.innerHTML = `<span style="color:var(--primary)">X</span>'s turn`;
+        resetBoardData();
+      });
+      conn.on('error', () => { stxt.innerHTML = `<span style="color:#f43f5e">Failed to join room</span>`; });
+    });
+    peer.on('error', () => { stxt.innerHTML = `<span style="color:#f43f5e">Room not found</span>`; });
+  }
+
+  function setupOnlineListeners() {
+    if(!conn) return;
+    conn.on('data', data => {
+      if (!data || typeof data !== 'object') return;
+      
+      if (data.type === 'init') { 
+        if (['stack','fading','grid4','classic'].includes(data.ruleset)) ruleset = data.ruleset; 
+        if (typeof data.timerSec === 'number' && data.timerSec >= 0 && data.timerSec <= 30) setupTimerSec = data.timerSec;
+        resetBoardData();
+      }
+      if (data.type === 'move') {
+        let tier = Number(data.tier) || 1;
+        let index = Number(data.index);
+        let player = String(data.player);
+        
+        if (validateMovePayload(index, player, tier)) {
+          selectedTier = tier;
+          processMove(index, player, false);
+        }
+      }
+      if (data.type === 'reset') resetBoardData();
+    });
+    conn.on('close', () => {
+      stxt.innerHTML = `<span style="color:#f43f5e">Opponent left</span>`;
+      stopTimer(); act = 0;
+    });
+  }
+
+  function clr() { sc = {x:0, o:0, t:0}; ui(); }
+
+  function resetGame() {
+    if (mode === 2 && conn && conn.open) conn.send({ type: 'reset' });
+    resetBoardData();
+  }
+
+  function selectTier(t) {
+    if (![1, 2, 3].includes(t) || inv[p][t] <= 0) return;
+    selectedTier = t;
+    updateInventoryUI();
+  }
+
+  function updateInventoryUI() {
+    if (ruleset !== 'stack') { invBar.classList.add('hidden'); return; }
+    invBar.classList.remove('hidden');
+    
+    if (inv[p][selectedTier] <= 0) {
+      let available = [1, 2, 3].find(t => inv[p][t] > 0);
+      if (available) selectedTier = available;
+    }
+
+    [1, 2, 3].forEach(t => {
+      let chip = $('chip-' + t);
+      $('cnt-' + t).textContent = inv[p][t];
+      chip.className = 'inv-chip';
+      if (inv[p][t] <= 0) chip.classList.add('empty');
+      if (t === selectedTier && inv[p][t] > 0) chip.classList.add('active');
+    });
+  }
+
+  function resetBoardData() {
+    stopTimer(); act = 1; p = 'X'; movesX = []; movesO = [];
+    inv = { X: {1:2, 2:2, 3:2}, O: {1:2, 2:2, 3:2} };
+    selectedTier = 1;
+    lastMoveTime = 0;
+
+    let size = ruleset === 'grid4' ? 4 : 3;
+    winLines = generateWinLines(size, ruleset === 'grid4' ? 4 : 3);
+    boardState = Array(size * size).fill(null).map(() => []);
+
+    if (ruleset === 'grid4') { bg.className = 'board g4'; modeTag.textContent = '⚡ 4x4 ARENA MODE'; }
+    else if (ruleset === 'stack') { bg.className = 'board g3'; modeTag.textContent = '🥞 TIERED STACKING MODE'; }
+    else if (ruleset === 'fading') { bg.className = 'board g3'; modeTag.textContent = '🔥 INFINITY MODE'; }
+    else { bg.className = 'board g3'; modeTag.textContent = '⭕ CLASSIC MODE'; }
+
+    updateInventoryUI();
+    if (mode !== 2) stxt.innerHTML = `Player <span style="color:var(--primary)">X</span>'s turn`;
+    
+    bg.innerHTML = '';
+    for (let i = 0; i < size * size; i++) {
+      const c = document.createElement('button');
+      c.className = 'cell';
+      c.onclick = () => move(i);
+      bg.appendChild(c);
+    }
+    ui();
+    startTimer();
+  }
+
+  function getTopOwner(cellLayers) {
+    return (!cellLayers || !cellLayers.length) ? '' : cellLayers[cellLayers.length - 1].player;
+  }
+
+  function getTopTier(cellLayers) {
+    return (!cellLayers || !cellLayers.length) ? 0 : cellLayers[cellLayers.length - 1].tier;
+  }
+
+  function canPlaceStack(i, tier) { return tier > getTopTier(boardState[i]); }
+
+  function validateMovePayload(i, player, tier) {
+    if (!act || player !== p) return false;
+    if (typeof i !== 'number' || i < 0 || i >= boardState.length) return false;
+    
+    if (ruleset === 'stack') {
+      if (![1, 2, 3].includes(tier)) return false;
+      if (!inv[player] || inv[player][tier] <= 0) return false;
+      if (!canPlaceStack(i, tier)) return false;
+    } else {
+      if (getTopOwner(boardState[i]) !== '') return false;
+    }
+    return true;
+  }
+
+  function move(i) {
+    let now = Date.now();
+    if (now - lastMoveTime < MOVE_COOLDOWN_MS) return;
+    if (mode === 2 && p !== myRole) return;
+    
+    if (!validateMovePayload(i, p, selectedTier)) return;
+
+    lastMoveTime = now;
+    processMove(i, p, true);
+  }
+
+  function processMove(i, player, isLocalAction) {
+    stopTimer();
+
+    if (ruleset === 'stack') {
+      inv[player][selectedTier]--;
+      boardState[i].push({ player: player, tier: selectedTier });
+    } else if (ruleset === 'fading') {
+      let queue = player === 'X' ? movesX : movesO;
+      if (queue.length === 3) {
+        let oldIdx = queue.shift();
+        boardState[oldIdx] = [];
+        renderCell(oldIdx);
+      }
+      queue.push(i);
+      boardState[i] = [{ player: player, tier: 1 }];
+    } else {
+      boardState[i] = [{ player: player, tier: 1 }];
+    }
+
+    renderCell(i);
+    updateFadingHighlights();
+
+    if (mode === 2 && isLocalAction && conn && conn.open) {
+      conn.send({ type: 'move', index: i, player: player, tier: selectedTier });
+    }
+
+    const winLine = winLines.find(line => {
+      let first = getTopOwner(boardState[line[0]]);
+      return first !== '' && line.every(j => getTopOwner(boardState[j]) === first);
+    });
+
+    if (winLine) {
+      winLine.forEach(j => bg.children[j]?.classList.add('win'));
+      stxt.innerHTML = `${mode === 1 && player === 'O' ? 'AI' : 'Player ' + player} Wins! 🎉`;
+      sc[player.toLowerCase()]++; 
+      ui(); stopTimer(); act = 0;
+      return;
+    }
+
+    let isFull = boardState.every(cell => getTopOwner(cell) !== '');
+    let noMovesStack = ruleset === 'stack' && (inv.X[1] + inv.X[2] + inv.X[3] + inv.O[1] + inv.O[2] + inv.O[3] === 0);
+
+    if (ruleset !== 'fading' && (isFull || noMovesStack)) {
+      stxt.textContent = "Draw Game! 🤝";
+      sc.t++; ui(); stopTimer(); act = 0;
+      return;
+    }
+
+    p = p === 'X' ? 'O' : 'X';
+    updateInventoryUI();
+
+    if (mode === 1 && p === 'O') {
+      stxt.innerHTML = `<span style="color:var(--accent)">AI thinking...</span>`;
+      act = 0;
+      setTimeout(() => { act = 1; executeAIMove(); }, 300);
+    } else {
+      stxt.innerHTML = `Player <span style="color:${p === 'X' ? 'var(--primary)' : 'var(--secondary)'}">${p}</span>'s turn`;
+      startTimer();
+    }
+  }
+
+  function renderCell(i) {
+    const cell = bg.children[i];
+    if (!cell) return;
+    cell.innerHTML = '';
+    boardState[i].forEach(layer => {
+      let div = document.createElement('div');
+      div.className = `stack-layer tier-${layer.tier} ${layer.player === 'X' ? 'x-mark' : 'o-mark'}`;
+      div.textContent = layer.player;
+      cell.appendChild(div);
+    });
+  }
+
+  function updateFadingHighlights() {
+    if (ruleset !== 'fading') return;
+    for(let i = 0; i < boardState.length; i++) bg.children[i]?.classList.remove('fading');
+    if (movesX.length === 3) bg.children[movesX[0]]?.classList.add('fading');
+    if (movesO.length === 3) bg.children[movesO[0]]?.classList.add('fading');
+  }
+
+  function executeAIMove() {
+    if (setupAiDiff === 'easy' && Math.random() < 0.6) {
+      let empty = boardState.map((v, k) => getTopOwner(v) === '' ? k : null).filter(v => v !== null);
+      if (empty.length) processMove(empty[Math.floor(Math.random() * empty.length)], 'O', false);
+      return;
+    }
+
+    if (ruleset === 'stack') {
+      let bestMove = getBestStackMove();
+      selectedTier = bestMove.tier;
+      processMove(bestMove.idx, 'O', false);
+    } else {
+      let empty = boardState.map((v, k) => getTopOwner(v) === '' ? k : null).filter(v => v !== null);
+      let rand = empty[Math.floor(Math.random() * empty.length)];
+      if (empty.length) processMove(rand, 'O', false);
+    }
+  }
+
+  function getBestStackMove() {
+    let validMoves = [];
+    for (let i = 0; i < boardState.length; i++) {
+      for (let t = 1; t <= 3; t++) {
+        if (inv.O[t] > 0 && canPlaceStack(i, t)) validMoves.push({ idx: i, tier: t });
+      }
+    }
+    return validMoves[0] || { idx: 0, tier: 1 };
+  }
+
+  ui();
+</script>
+</body>
+</html>
